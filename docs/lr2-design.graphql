@@ -1,0 +1,196 @@
+scalar Date
+
+scalar DateTime
+
+scalar Decimal
+
+scalar JSON
+
+scalar Currency
+
+scalar Long
+
+enum Role { INVESTOR BROKER ADMIN }
+
+enum RegistrationRole { INVESTOR BROKER }
+
+enum UserStatus { ACTIVE BLOCKED }
+
+enum AssetStatus { ACTIVE INACTIVE }
+
+enum PortfolioStatus { ACTIVE CLOSED }
+
+enum TradeType { BUY SELL }
+
+enum TradeStatus { COMPLETED REJECTED }
+
+enum FundsOperationType { DEPOSIT WITHDRAW }
+
+enum FundsOperationStatus { COMPLETED REJECTED }
+
+enum ReportStatus { READY FAILED }
+
+enum NotificationStatus { UNREAD READ }
+
+enum SortDirection { ASC DESC }
+
+enum AssetSortField { NAME TICKER CURRENT_PRICE UPDATED_AT }
+
+enum TradeSortField { OCCURRED_AT QUANTITY DEAL_PRICE AMOUNT }
+
+type User {
+  id: ID! name: String! role: Role! status: UserStatus!
+  investorId: ID brokerId: ID
+}
+
+type AuthPayload { sessionToken: String! user: User! }
+
+type AssetCategory {
+  id: ID! name: String! description: String isActive: Boolean!
+}
+
+type Asset {
+  id: ID! category: AssetCategory! ticker: String name: String!
+  currentPrice: Decimal! currency: Currency! status: AssetStatus!
+  priceVersion: Long! updatedAt: DateTime!
+}
+
+type Portfolio {
+  id: ID! name: String! baseCurrency: Currency! status: PortfolioStatus!
+  currentValue: Decimal! currentReturn: Decimal updatedAt: DateTime!
+}
+
+type PortfolioPosition {
+  id: ID! asset: Asset! quantity: Decimal! averagePrice: Decimal!
+  currentPrice: Decimal! currentValue: Decimal!
+}
+
+type Trade {
+  id: ID! asset: Asset! type: TradeType! quantity: Decimal!
+  dealPrice: Decimal! amount: Decimal! status: TradeStatus! occurredAt: DateTime!
+}
+
+type TradeResult {
+  trade: Trade! position: PortfolioPosition! portfolio: Portfolio!
+}
+
+type FundsOperation {
+  id: ID! type: FundsOperationType! amount: Decimal! currency: Currency!
+  status: FundsOperationStatus! occurredAt: DateTime!
+}
+
+type AllocationItem {
+  assetId: ID! categoryId: ID! currency: Currency! quantity: Decimal!
+  currentPrice: Decimal! currentValue: Decimal! weight: Decimal!
+}
+
+type PortfolioAnalytics {
+  currentValue: Decimal! returnRate: Decimal tradeVolume: Decimal!
+  netFundsFlow: Decimal! investmentBase: Decimal! cashBalance: Decimal!
+  netAssetValue: Decimal! financialResult: Decimal!
+  allocation: [AllocationItem!]! updatedAt: DateTime!
+}
+
+type ReportPeriod { from: Date! to: Date! }
+
+type InvestmentReport {
+  id: ID! portfolioId: ID! period: ReportPeriod! generatedAt: DateTime!
+  status: ReportStatus! snapshot: JSON!
+}
+
+type Notification {
+  id: ID! type: String! text: String! status: NotificationStatus!
+  objectType: String objectId: ID createdAt: DateTime! readAt: DateTime
+}
+
+type PortfolioDetails {
+  portfolio: Portfolio! positions: [PortfolioPosition!]!
+  analytics: PortfolioAnalytics! reports: [InvestmentReport!]!
+}
+
+type PageInfo { limit: Int! offset: Int! hasNextPage: Boolean! }
+
+type AssetConnection { nodes: [Asset!]! totalCount: Int! pageInfo: PageInfo! }
+
+type TradeConnection { nodes: [Trade!]! totalCount: Int! pageInfo: PageInfo! }
+
+input RegisterInput {
+  name: String! contact: String! password: String! role: RegistrationRole!
+}
+
+input LoginInput { contact: String! password: String! }
+
+input CreatePortfolioInput { name: String! baseCurrency: Currency! }
+
+input AddAssetInput {
+  categoryId: ID! ticker: String name: String! currentPrice: Decimal!
+  currency: Currency! status: AssetStatus! = ACTIVE
+}
+
+input UpdateAssetPriceInput { assetId: ID! newPrice: Decimal! }
+
+input AssetCategoryInput {
+  id: ID name: String! description: String isActive: Boolean! = true
+}
+
+input SetUserStatusInput { userId: ID! status: UserStatus! }
+
+input AssetFilterInput { categoryId: ID status: AssetStatus }
+
+input AssetSortInput {
+  field: AssetSortField! = NAME direction: SortDirection! = ASC
+}
+
+input TradeFilterInput { type: TradeType dateFrom: Date dateTo: Date assetId: ID }
+
+input TradeSortInput {
+  field: TradeSortField! = OCCURRED_AT direction: SortDirection! = DESC
+}
+
+input TradeInput {
+  portfolioId: ID! assetId: ID! quantity: Decimal! operationId: ID!
+}
+
+input FundsOperationInput {
+  portfolioId: ID! type: FundsOperationType! amount: Decimal!
+  currency: Currency! idempotencyKey: String!
+}
+
+input PeriodInput { from: Date! to: Date! }
+
+input PageInput { limit: Int! = 20 offset: Int! = 0 }
+
+input GenerateReportInput { portfolioId: ID! period: PeriodInput! }
+
+input UserFilterInput { role: Role status: UserStatus }
+
+type Query {
+  me: User!
+  assets(filter: AssetFilterInput, sort: AssetSortInput,
+    pagination: PageInput): AssetConnection!
+  asset(id: ID!): Asset
+  myPortfolios: [Portfolio!]!
+  portfolio(id: ID!): PortfolioDetails
+  trades(portfolioId: ID!, filter: TradeFilterInput,
+    sort: TradeSortInput, pagination: PageInput): TradeConnection!
+  fundsOperations(portfolioId: ID!, period: PeriodInput): [FundsOperation!]!
+  portfolioAnalytics(portfolioId: ID!, period: PeriodInput!): PortfolioAnalytics!
+  investmentReports(portfolioId: ID!): [InvestmentReport!]!
+  notifications(unreadOnly: Boolean = false): [Notification!]!
+  users(filter: UserFilterInput): [User!]!
+}
+
+type Mutation {
+  register(input: RegisterInput!): AuthPayload!
+  login(input: LoginInput!): AuthPayload!
+  createPortfolio(input: CreatePortfolioInput!): Portfolio!
+  addAsset(input: AddAssetInput!): Asset!
+  updateAssetPrice(input: UpdateAssetPriceInput!): Asset!
+  buyAsset(input: TradeInput!): TradeResult!
+  sellAsset(input: TradeInput!): TradeResult!
+  registerFundsOperation(input: FundsOperationInput!): FundsOperation!
+  generateInvestmentReport(input: GenerateReportInput!): InvestmentReport!
+  markNotificationRead(notificationId: ID!): Notification!
+  setUserStatus(input: SetUserStatusInput!): User!
+  manageAssetCategory(input: AssetCategoryInput!): AssetCategory!
+}

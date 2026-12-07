@@ -1,0 +1,102 @@
+# Выберите одну операцию; переменные и последовательность — docs/LAB4.md.
+# Decimal передаётся строкой, ID — UUID-строкой; enum — без кавычек в самом документе.
+
+mutation Register($input: RegisterInput!) {
+  register(input: $input) { sessionToken user { id name role status investorId brokerId } }
+}
+
+mutation Login($input: LoginInput!) {
+  login(input: $input) { sessionToken user { id role investorId brokerId } }
+}
+
+mutation CreateCategory($input: AssetCategoryInput!) {
+  manageAssetCategory(input: $input) { id name description isActive }
+}
+
+mutation AddAsset($input: AddAssetInput!) {
+  addAsset(input: $input) {
+    id ticker name currentPrice currency status priceVersion category { id name }
+  }
+}
+
+mutation UpdatePrice($input: UpdateAssetPriceInput!) {
+  updateAssetPrice(input: $input) { id currentPrice priceVersion updatedAt }
+}
+
+mutation CreatePortfolio($input: CreatePortfolioInput!) {
+  createPortfolio(input: $input) { id name baseCurrency status currentValue currentReturn }
+}
+
+mutation Funds($input: FundsOperationInput!) {
+  registerFundsOperation(input: $input) { id type amount currency status occurredAt }
+}
+
+mutation Buy($input: TradeInput!) {
+  buyAsset(input: $input) {
+    trade { id type quantity dealPrice amount status occurredAt }
+    position { id quantity averagePrice currentPrice currentValue }
+    portfolio { id currentValue currentReturn updatedAt }
+  }
+}
+
+mutation Sell($input: TradeInput!) {
+  sellAsset(input: $input) {
+    trade { id type quantity dealPrice amount status occurredAt }
+    position { id quantity averagePrice currentPrice currentValue }
+    portfolio { id currentValue currentReturn updatedAt }
+  }
+}
+
+mutation GenerateReport($input: GenerateReportInput!) {
+  generateInvestmentReport(input: $input) {
+    id portfolioId period { from to } status generatedAt snapshot
+  }
+}
+
+mutation MarkRead($notificationId: ID!) {
+  markNotificationRead(notificationId: $notificationId) { id status readAt }
+}
+
+mutation SetStatus($input: SetUserStatusInput!) {
+  setUserStatus(input: $input) { id name role status }
+}
+
+query FilteredAssets($categoryId: ID!) {
+  assets(filter: {categoryId: $categoryId, status: ACTIVE},
+         sort: {field: CURRENT_PRICE, direction: DESC},
+         pagination: {limit: 10, offset: 0}) {
+    nodes { id ticker name currentPrice currency category { id name } }
+    totalCount
+    pageInfo { limit offset hasNextPage }
+  }
+}
+
+query FilteredTrades($portfolioId: ID!) {
+  trades(portfolioId: $portfolioId, filter: {type: BUY},
+         sort: {field: AMOUNT, direction: DESC}, pagination: {limit: 10}) {
+    nodes { id type quantity dealPrice amount asset { id ticker } }
+    totalCount
+    pageInfo { limit offset hasNextPage }
+  }
+}
+
+query Analytics($portfolioId: ID!) {
+  portfolioAnalytics(portfolioId: $portfolioId, period: {from: "2026-01-01", to: "2099-01-01"}) {
+    currentValue investmentBase cashBalance netAssetValue financialResult returnRate
+    tradeVolume netFundsFlow updatedAt
+    allocation { assetId categoryId currency quantity currentPrice currentValue weight }
+  }
+}
+
+query PortfolioDetails($portfolioId: ID!) {
+  portfolio(id: $portfolioId) {
+    portfolio { id name currentValue currentReturn }
+    positions { id quantity averagePrice currentValue asset { id name } }
+    analytics { cashBalance financialResult returnRate }
+    reports { id status snapshot }
+  }
+}
+
+query UnreadNotifications {
+  notifications(unreadOnly: true) { id type text status objectType objectId createdAt readAt }
+}
